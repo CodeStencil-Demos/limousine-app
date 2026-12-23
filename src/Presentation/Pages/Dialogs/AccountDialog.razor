@@ -1,0 +1,153 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="AccountModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudAutocomplete T="CustomerDto"
+                                Label="Customer"
+                                @bind-Value="SelectedCustomer"
+                                SearchFunc="@SearchCustomers"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalCustomers()"
+                                Required="true"
+                                RequiredError="Please select a customer "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="AccountModel.Name"
+                                Label="Name"
+                                Required="true"
+                                RequiredError="Please enter a Name"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="AccountModel.Description"
+                                Label="Description"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<CustomerDto> Customers { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public AccountDto? Account { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<AccountDto, Task>? OnSave { get; set; }
+
+    private AccountDto AccountModel { get; set; } = new();
+
+    private CustomerDto? _selectedCustomer;
+
+    private CustomerDto? SelectedCustomer
+    {
+        get => _selectedCustomer;
+        set
+        {
+            if (value != null)
+            {
+                AccountModel.CustomerId = value.CustomerId;
+            }
+            else if (_selectedCustomer != null)
+            {
+                AccountModel.CustomerId = default;
+            }
+            _selectedCustomer = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || Account == null) return;
+        AccountModel = new AccountDto
+        {
+            AccountId = Account.AccountId,
+            CustomerId = Account.CustomerId,
+            Name = Account.Name,
+            Description = Account.Description,
+        };
+        SelectedCustomer = Customers.FirstOrDefault(lookup => lookup.CustomerId == Account.CustomerId);
+    }
+
+    private Task<IEnumerable<CustomerDto>> SearchCustomers(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<CustomerDto>>(Customers.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.Name));
+    }
+
+    private int CountTotalCustomers() => Customers.Count;
+
+    private bool IsValid() =>
+        AccountModel.CustomerId > 0 &&
+            !string.IsNullOrWhiteSpace(AccountModel.Name?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (AccountModel.CustomerId <= 0)
+            errors.Add("Customer is required.");
+        if (string.IsNullOrWhiteSpace(AccountModel.Name?.Trim()))
+            errors.Add("Name is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var accountToSave = new AccountDto
+        {
+            AccountId = IsEditing ? AccountModel.AccountId : 0,
+            CustomerId = SelectedCustomer?.CustomerId ?? AccountModel.CustomerId,
+            Name = AccountModel.Name,
+            Description = AccountModel.Description
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(accountToSave);
+            MudDialog?.Close(DialogResult.Ok(accountToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save account: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

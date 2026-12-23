@@ -1,0 +1,202 @@
+@page "/maintenancetypes"
+@using Microsoft.AspNetCore.Authorization
+@using Application.DTOs
+@attribute [Authorize]
+<PageTitle>Maintenance type</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudPaper Class="pa-4">
+        <MudGrid>
+            <MudItem xs="6">
+                <MudText Typo="Typo.h5">MaintenanceTypes</MudText>
+            </MudItem>
+            <MudItem xs="6" Class="d-flex justify-end">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           OnClick="async () => await HandleNewClick()"
+                           StartIcon="@Icons.Material.Filled.Add">
+                    New MaintenanceType
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+
+        <MudTextField @bind-Value="_searchTerm"
+                      Label="Search"
+                      Class="mt-4"
+                      Immediate="true"
+                      DebounceInterval="500"
+                      OnDebounceIntervalElapsed="@(async () => await HandleSearch(_searchTerm))"
+                      Placeholder="Search maintenancetypes..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" />
+
+    <div class="table-responsive">
+        <MudTable Dense="true"
+                  Hover="true"
+                  Bordered="true"
+                  Striped="true"
+                  Loading="@_isLoading"
+                  SortLabel="Sort by"
+                  T="MaintenanceTypeDto"
+                  ServerData="@(new Func<TableState, CancellationToken, Task<TableData<MaintenanceTypeDto>>>(Reload))"
+                  OnRowClick="HandleRowClick"
+                  RowStyleFunc="@((item, i) => "cursor-pointer")"
+                  @ref="_tableRef">
+
+            <HeaderContent>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Name" T="MaintenanceTypeDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Name</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Description" T="MaintenanceTypeDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Description</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="Name">@context.Name</MudTd>
+                <MudTd DataLabel="Description">@context.Description</MudTd>
+
+                <MudTd>
+                    <MudStack Row="true">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleEditClick(context))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                       Color="Color.Error"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleDeleteClick(context))" />
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+            <NoRecordsContent>
+                <MudText>No maintenancetypes found</MudText>
+            </NoRecordsContent>
+            <LoadingContent>
+                <MudText>Loading...</MudText>
+            </LoadingContent>
+        </MudTable>
+    </div>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string _searchTerm = "";
+    private bool _isLoading;
+    private MudTable<MaintenanceTypeDto> _tableRef = null!;
+
+  
+    private async Task<TableData<MaintenanceTypeDto>> Reload(TableState state, CancellationToken cancellationToken)
+    {
+        return await TableHelpers.ServerReload<MaintenanceTypeDto>(
+            state,
+            cancellationToken,
+            _searchTerm,
+            parameters => MaintenanceTypeService.GetPagedAsync(parameters),
+            "Failed to load maintenancetypes",
+            Snackbar,
+            isLoading => _isLoading = isLoading);
+    }
+
+    //Click
+    private void HandleRowClick(TableRowClickEventArgs<MaintenanceTypeDto> args)
+    {
+        if (args.Item == null) return;
+        _ = HandleEditClick(args.Item);
+    }
+
+    //Search
+    private async Task HandleSearch(string? value)
+    {
+        _searchTerm = value ?? "";
+        await _tableRef.ReloadServerData();
+    }
+
+    //Delete
+    private async Task HandleDeleteClick(MaintenanceTypeDto maintenancetype)
+    {
+        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var result = await DialogService.ShowMessageBox(
+            "Delete MaintenanceType",
+            $"Are you sure you want to delete '{maintenancetype.MaintenanceTypeId}'?",
+            yesText: "Delete",
+            cancelText: "Cancel",
+            options: options);
+
+        if (result ?? false)
+        {
+            try
+            {
+                await MaintenanceTypeService.DeleteAsync(maintenancetype.MaintenanceTypeId);
+                await _tableRef.ReloadServerData();
+                Snackbar.Add("MaintenanceType deleted successfully", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Failed to delete maintenancetype: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    //New
+    private async Task HandleNewClick()
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<MaintenanceTypeDto, Task>)MaintenanceTypeService.CreateAsync },
+            { "IsEditing", false },
+            { "MaintenanceType", null }
+        };
+
+        var options = new DialogOptions()
+            {
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true,
+                CloseButton = true,
+            };
+
+        var dialog = await DialogService.ShowAsync<MaintenanceTypeDialog>("New MaintenanceType", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("MaintenanceType created successfully", Severity.Success);
+        }
+    }
+
+    //Edit
+    private async Task HandleEditClick(MaintenanceTypeDto maintenancetype)
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<MaintenanceTypeDto, Task>)MaintenanceTypeService.UpdateAsync },
+            { "IsEditing", true },
+            { "MaintenanceType", maintenancetype }
+        };
+
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<MaintenanceTypeDialog>("Edit MaintenanceType", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("MaintenanceType updated successfully", Severity.Success);
+        }
+    }
+}

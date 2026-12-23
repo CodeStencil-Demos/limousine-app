@@ -1,0 +1,278 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="BookingModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudAutocomplete T="LimousineDto"
+                                Label="Limousine"
+                                @bind-Value="SelectedLimousine"
+                                SearchFunc="@SearchLimousines"
+                                ToStringFunc="@(x => x?.LicensePlate)"
+                                MaxItems="@CountTotalLimousines()"
+                                Required="true"
+                                RequiredError="Please select a limousine "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudAutocomplete T="CustomerDto"
+                                Label="Customer"
+                                @bind-Value="SelectedCustomer"
+                                SearchFunc="@SearchCustomers"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalCustomers()"
+                                Required="true"
+                                RequiredError="Please select a customer "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudAutocomplete T="DriverDto"
+                                Label="Driver"
+                                @bind-Value="SelectedDriver"
+                                SearchFunc="@SearchDrivers"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalDrivers()"
+                                Required="true"
+                                RequiredError="Please select a driver "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudAutocomplete T="ServiceRateDto"
+                                Label="ServiceRate"
+                                @bind-Value="SelectedServiceRate"
+                                SearchFunc="@SearchServiceRates"
+                                ToStringFunc="@(x => x?.ServiceType)"
+                                MaxItems="@CountTotalServiceRates()"
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="BookingModel.Name"
+                                Label="Name"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="BookingModel.Description"
+                                Label="Description"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<LimousineDto> Limousines { get; set; } = [];
+    [Parameter] public List<CustomerDto> Customers { get; set; } = [];
+    [Parameter] public List<DriverDto> Drivers { get; set; } = [];
+    [Parameter] public List<ServiceRateDto> ServiceRates { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public BookingDto? Booking { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<BookingDto, Task>? OnSave { get; set; }
+
+    private BookingDto BookingModel { get; set; } = new();
+
+    private LimousineDto? _selectedLimousine;
+    private CustomerDto? _selectedCustomer;
+    private DriverDto? _selectedDriver;
+    private ServiceRateDto? _selectedServiceRate;
+
+    private LimousineDto? SelectedLimousine
+    {
+        get => _selectedLimousine;
+        set
+        {
+            if (value != null)
+            {
+                BookingModel.LimousineId = value.LimousineId;
+            }
+            else if (_selectedLimousine != null)
+            {
+                BookingModel.LimousineId = default;
+            }
+            _selectedLimousine = value;
+        }
+    }
+
+    private CustomerDto? SelectedCustomer
+    {
+        get => _selectedCustomer;
+        set
+        {
+            if (value != null)
+            {
+                BookingModel.CustomerId = value.CustomerId;
+            }
+            else if (_selectedCustomer != null)
+            {
+                BookingModel.CustomerId = default;
+            }
+            _selectedCustomer = value;
+        }
+    }
+
+    private DriverDto? SelectedDriver
+    {
+        get => _selectedDriver;
+        set
+        {
+            if (value != null)
+            {
+                BookingModel.DriverId = value.DriverId;
+            }
+            else if (_selectedDriver != null)
+            {
+                BookingModel.DriverId = default;
+            }
+            _selectedDriver = value;
+        }
+    }
+
+    private ServiceRateDto? SelectedServiceRate
+    {
+        get => _selectedServiceRate;
+        set
+        {
+            if (value != null)
+            {
+                BookingModel.ServiceRateId = value.ServiceRateId;
+            }
+            else if (_selectedServiceRate != null)
+            {
+                BookingModel.ServiceRateId = default;
+            }
+            _selectedServiceRate = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || Booking == null) return;
+        BookingModel = new BookingDto
+        {
+            BookingId = Booking.BookingId,
+            LimousineId = Booking.LimousineId,
+            CustomerId = Booking.CustomerId,
+            DriverId = Booking.DriverId,
+            ServiceRateId = Booking.ServiceRateId,
+            Name = Booking.Name,
+            Description = Booking.Description,
+        };
+        SelectedLimousine = Limousines.FirstOrDefault(lookup => lookup.LimousineId == Booking.LimousineId);
+        SelectedCustomer = Customers.FirstOrDefault(lookup => lookup.CustomerId == Booking.CustomerId);
+        SelectedDriver = Drivers.FirstOrDefault(lookup => lookup.DriverId == Booking.DriverId);
+        SelectedServiceRate = ServiceRates.FirstOrDefault(lookup => lookup.ServiceRateId == Booking.ServiceRateId);
+    }
+
+    private Task<IEnumerable<LimousineDto>> SearchLimousines(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<LimousineDto>>(Limousines.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.LicensePlate.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.LicensePlate));
+    }
+
+    private Task<IEnumerable<CustomerDto>> SearchCustomers(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<CustomerDto>>(Customers.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.Name));
+    }
+
+    private Task<IEnumerable<DriverDto>> SearchDrivers(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<DriverDto>>(Drivers.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.Name));
+    }
+
+    private Task<IEnumerable<ServiceRateDto>> SearchServiceRates(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<ServiceRateDto>>(ServiceRates.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.ServiceType.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.ServiceType));
+    }
+
+    private int CountTotalLimousines() => Limousines.Count;
+    private int CountTotalCustomers() => Customers.Count;
+    private int CountTotalDrivers() => Drivers.Count;
+    private int CountTotalServiceRates() => ServiceRates.Count;
+
+    private bool IsValid() =>
+        BookingModel.LimousineId > 0 &&
+            BookingModel.CustomerId > 0 &&
+            BookingModel.DriverId > 0;
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (BookingModel.LimousineId <= 0)
+            errors.Add("Limousine is required.");
+        if (BookingModel.CustomerId <= 0)
+            errors.Add("Customer is required.");
+        if (BookingModel.DriverId <= 0)
+            errors.Add("Driver is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var bookingToSave = new BookingDto
+        {
+            BookingId = IsEditing ? BookingModel.BookingId : 0,
+            LimousineId = SelectedLimousine?.LimousineId ?? BookingModel.LimousineId,
+            CustomerId = SelectedCustomer?.CustomerId ?? BookingModel.CustomerId,
+            DriverId = SelectedDriver?.DriverId ?? BookingModel.DriverId,
+            ServiceRateId = SelectedServiceRate?.ServiceRateId ?? BookingModel.ServiceRateId,
+            Name = BookingModel.Name,
+            Description = BookingModel.Description
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(bookingToSave);
+            MudDialog?.Close(DialogResult.Ok(bookingToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save booking: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

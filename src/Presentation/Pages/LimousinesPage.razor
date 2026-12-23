@@ -1,0 +1,307 @@
+@page "/limousines"
+@using Microsoft.AspNetCore.Authorization
+@using Application.DTOs
+@attribute [Authorize]
+<PageTitle>Limousine</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudPaper Class="pa-4">
+        <MudGrid>
+            <MudItem xs="6">
+                <MudText Typo="Typo.h5">Limousines</MudText>
+            </MudItem>
+            <MudItem xs="6" Class="d-flex justify-end">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           OnClick="async () => await HandleNewClick()"
+                           StartIcon="@Icons.Material.Filled.Add">
+                    New Limousine
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+
+        <MudTextField @bind-Value="_searchTerm"
+                      Label="Search"
+                      Class="mt-4"
+                      Immediate="true"
+                      DebounceInterval="500"
+                      OnDebounceIntervalElapsed="@(async () => await HandleSearch(_searchTerm))"
+                      Placeholder="Search limousines..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" />
+
+    <div class="table-responsive">
+        <MudTable Dense="true"
+                  Hover="true"
+                  Bordered="true"
+                  Striped="true"
+                  Loading="@_isLoading"
+                  SortLabel="Sort by"
+                  T="LimousineDto"
+                  ServerData="@(new Func<TableState, CancellationToken, Task<TableData<LimousineDto>>>(Reload))"
+                  OnRowClick="HandleRowClick"
+                  RowStyleFunc="@((item, i) => "cursor-pointer")"
+                  @ref="_tableRef">
+
+            <HeaderContent>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Make" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Make</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Model" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Model</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Year" T="LimousineDto">
+                    Year
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Color" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Color</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="LicensePlate" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>License Plate</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="SeatingCapacity" T="LimousineDto">
+                    Seating Capacity
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Amenities" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Amenities</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="InsuranceDetails" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Insurance Details</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="DriverName" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Driver Name</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="DriverContact" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Driver Contact</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="MaintenanceStatus" T="LimousineDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Maintenance Status</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="LastMaintenanceDate" T="LimousineDto">
+                    Last Maintenance Date
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="PurchaseDate" T="LimousineDto">
+                    Purchase Date
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="PurchasePrice" T="LimousineDto">
+                    Purchase Price
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="CurrentValue" T="LimousineDto">
+                    Current Value
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="IsAvailable" T="LimousineDto">
+                    Is Available
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="Make">@context.Make</MudTd>
+                <MudTd DataLabel="Model">@context.Model</MudTd>
+                <MudTd DataLabel="Year">@context.Year</MudTd>
+                <MudTd DataLabel="Color">@context.Color</MudTd>
+                <MudTd DataLabel="License Plate">@context.LicensePlate</MudTd>
+                <MudTd DataLabel="Seating Capacity">@context.SeatingCapacity</MudTd>
+                <MudTd DataLabel="Amenities">@context.Amenities</MudTd>
+                <MudTd DataLabel="Insurance Details">@context.InsuranceDetails</MudTd>
+                <MudTd DataLabel="Driver Name">@context.DriverName</MudTd>
+                <MudTd DataLabel="Driver Contact">@context.DriverContact</MudTd>
+                <MudTd DataLabel="Maintenance Status">@context.MaintenanceStatus</MudTd>
+                <MudTd DataLabel="Last Maintenance Date">@context.LastMaintenanceDate</MudTd>
+                <MudTd DataLabel="Purchase Date">@context.PurchaseDate</MudTd>
+                <MudTd DataLabel="Purchase Price">@context.PurchasePrice</MudTd>
+                <MudTd DataLabel="Current Value">@context.CurrentValue</MudTd>
+                <MudTd DataLabel="Is Available">@context.IsAvailable</MudTd>
+
+                <MudTd>
+                    <MudStack Row="true">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleEditClick(context))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                       Color="Color.Error"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleDeleteClick(context))" />
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+            <NoRecordsContent>
+                <MudText>No limousines found</MudText>
+            </NoRecordsContent>
+            <LoadingContent>
+                <MudText>Loading...</MudText>
+            </LoadingContent>
+        </MudTable>
+    </div>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string _searchTerm = "";
+    private bool _isLoading;
+    private MudTable<LimousineDto> _tableRef = null!;
+
+  
+    private async Task<TableData<LimousineDto>> Reload(TableState state, CancellationToken cancellationToken)
+    {
+        return await TableHelpers.ServerReload<LimousineDto>(
+            state,
+            cancellationToken,
+            _searchTerm,
+            parameters => LimousineService.GetPagedAsync(parameters),
+            "Failed to load limousines",
+            Snackbar,
+            isLoading => _isLoading = isLoading);
+    }
+
+    //Click
+    private void HandleRowClick(TableRowClickEventArgs<LimousineDto> args)
+    {
+        if (args.Item == null) return;
+        _ = HandleEditClick(args.Item);
+    }
+
+    //Search
+    private async Task HandleSearch(string? value)
+    {
+        _searchTerm = value ?? "";
+        await _tableRef.ReloadServerData();
+    }
+
+    //Delete
+    private async Task HandleDeleteClick(LimousineDto limousine)
+    {
+        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var result = await DialogService.ShowMessageBox(
+            "Delete Limousine",
+            $"Are you sure you want to delete '{limousine.LimousineId}'?",
+            yesText: "Delete",
+            cancelText: "Cancel",
+            options: options);
+
+        if (result ?? false)
+        {
+            try
+            {
+                await LimousineService.DeleteAsync(limousine.LimousineId);
+                await _tableRef.ReloadServerData();
+                Snackbar.Add("Limousine deleted successfully", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Failed to delete limousine: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    //New
+    private async Task HandleNewClick()
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<LimousineDto, Task>)LimousineService.CreateAsync },
+            { "IsEditing", false },
+            { "Limousine", null }
+        };
+
+        var options = new DialogOptions()
+            {
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true,
+                CloseButton = true,
+            };
+
+        var dialog = await DialogService.ShowAsync<LimousineDialog>("New Limousine", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("Limousine created successfully", Severity.Success);
+        }
+    }
+
+    //Edit
+    private async Task HandleEditClick(LimousineDto limousine)
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<LimousineDto, Task>)LimousineService.UpdateAsync },
+            { "IsEditing", true },
+            { "Limousine", limousine }
+        };
+
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<LimousineDialog>("Edit Limousine", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("Limousine updated successfully", Severity.Success);
+        }
+    }
+}

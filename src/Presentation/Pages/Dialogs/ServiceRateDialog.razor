@@ -1,0 +1,108 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="ServiceRateModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="ServiceRateModel.ServiceType"
+                                Label="Service Type"
+                                Required="true"
+                                RequiredError="Please enter a Service Type"
+                                Class="mb-4" />
+                <MudNumericField @bind-Value="ServiceRateModel.HourlyRate"
+                                Label="Hourly Rate"
+                                Required="true"
+                                RequiredError="Please enter a Hourly Rate"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public ServiceRateDto? ServiceRate { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<ServiceRateDto, Task>? OnSave { get; set; }
+
+    private ServiceRateDto ServiceRateModel { get; set; } = new();
+ 
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || ServiceRate == null) return;
+        ServiceRateModel = new ServiceRateDto
+        {
+            ServiceRateId = ServiceRate.ServiceRateId,
+            ServiceType = ServiceRate.ServiceType,
+            HourlyRate = ServiceRate.HourlyRate,
+        };
+    }
+  
+    private bool IsValid() =>
+        !string.IsNullOrWhiteSpace(ServiceRateModel.ServiceType?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(ServiceRateModel.ServiceType?.Trim()))
+            errors.Add("Service Type is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var servicerateToSave = new ServiceRateDto
+        {
+            ServiceRateId = IsEditing ? ServiceRateModel.ServiceRateId : 0,
+            ServiceType = ServiceRateModel.ServiceType,
+            HourlyRate = ServiceRateModel.HourlyRate
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(servicerateToSave);
+            MudDialog?.Close(DialogResult.Ok(servicerateToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save servicerate: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

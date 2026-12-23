@@ -1,0 +1,111 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="StateModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="StateModel.StateCode"
+                                Label="State Code"
+                                Required="true"
+                                RequiredError="Please enter a State Code"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="StateModel.StateName"
+                                Label="State Name"
+                                Required="true"
+                                RequiredError="Please enter a State Name"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public StateDto? State { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<StateDto, Task>? OnSave { get; set; }
+
+    private StateDto StateModel { get; set; } = new();
+ 
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || State == null) return;
+        StateModel = new StateDto
+        {
+            StateId = State.StateId,
+            StateCode = State.StateCode,
+            StateName = State.StateName,
+        };
+    }
+  
+    private bool IsValid() =>
+        !string.IsNullOrWhiteSpace(StateModel.StateCode?.Trim()) &&
+            !string.IsNullOrWhiteSpace(StateModel.StateName?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(StateModel.StateCode?.Trim()))
+            errors.Add("State Code is required.");
+        if (string.IsNullOrWhiteSpace(StateModel.StateName?.Trim()))
+            errors.Add("State Name is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var stateToSave = new StateDto
+        {
+            StateId = IsEditing ? StateModel.StateId : 0,
+            StateCode = StateModel.StateCode,
+            StateName = StateModel.StateName
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(stateToSave);
+            MudDialog?.Close(DialogResult.Ok(stateToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save state: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

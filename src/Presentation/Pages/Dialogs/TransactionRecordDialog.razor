@@ -1,0 +1,200 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="TransactionRecordModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudAutocomplete T="AccountDto"
+                                Label="Account"
+                                @bind-Value="SelectedAccount"
+                                SearchFunc="@SearchAccounts"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalAccounts()"
+                                Required="true"
+                                RequiredError="Please select a account "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudAutocomplete T="PaymentMethodDto"
+                                Label="PaymentMethod"
+                                @bind-Value="SelectedPaymentMethod"
+                                SearchFunc="@SearchPaymentMethods"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalPaymentMethods()"
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="TransactionRecordModel.Name"
+                                Label="Name"
+                                Class="mb-4" />
+                <MudNumericField @bind-Value="TransactionRecordModel.Amount"
+                                Label="Amount"
+                                Required="true"
+                                RequiredError="Please enter a Amount"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="TransactionRecordModel.Description"
+                                Label="Description"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="TransactionRecordModel.OtherDetails"
+                                Label="Other Details"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<AccountDto> Accounts { get; set; } = [];
+    [Parameter] public List<PaymentMethodDto> PaymentMethods { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public TransactionRecordDto? TransactionRecord { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<TransactionRecordDto, Task>? OnSave { get; set; }
+
+    private TransactionRecordDto TransactionRecordModel { get; set; } = new();
+
+    private AccountDto? _selectedAccount;
+    private PaymentMethodDto? _selectedPaymentMethod;
+
+    private AccountDto? SelectedAccount
+    {
+        get => _selectedAccount;
+        set
+        {
+            if (value != null)
+            {
+                TransactionRecordModel.AccountId = value.AccountId;
+            }
+            else if (_selectedAccount != null)
+            {
+                TransactionRecordModel.AccountId = default;
+            }
+            _selectedAccount = value;
+        }
+    }
+
+    private PaymentMethodDto? SelectedPaymentMethod
+    {
+        get => _selectedPaymentMethod;
+        set
+        {
+            if (value != null)
+            {
+                TransactionRecordModel.PaymentMethodId = value.PaymentMethodId;
+            }
+            else if (_selectedPaymentMethod != null)
+            {
+                TransactionRecordModel.PaymentMethodId = default;
+            }
+            _selectedPaymentMethod = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || TransactionRecord == null) return;
+        TransactionRecordModel = new TransactionRecordDto
+        {
+            TransactionRecordId = TransactionRecord.TransactionRecordId,
+            AccountId = TransactionRecord.AccountId,
+            PaymentMethodId = TransactionRecord.PaymentMethodId,
+            Name = TransactionRecord.Name,
+            Amount = TransactionRecord.Amount,
+            Description = TransactionRecord.Description,
+            OtherDetails = TransactionRecord.OtherDetails,
+        };
+        SelectedAccount = Accounts.FirstOrDefault(lookup => lookup.AccountId == TransactionRecord.AccountId);
+        SelectedPaymentMethod = PaymentMethods.FirstOrDefault(lookup => lookup.PaymentMethodId == TransactionRecord.PaymentMethodId);
+    }
+
+    private Task<IEnumerable<AccountDto>> SearchAccounts(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<AccountDto>>(Accounts.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.Name));
+    }
+
+    private Task<IEnumerable<PaymentMethodDto>> SearchPaymentMethods(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<PaymentMethodDto>>(PaymentMethods.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.Name));
+    }
+
+    private int CountTotalAccounts() => Accounts.Count;
+    private int CountTotalPaymentMethods() => PaymentMethods.Count;
+
+    private bool IsValid() =>
+        TransactionRecordModel.AccountId > 0;
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (TransactionRecordModel.AccountId <= 0)
+            errors.Add("Account is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var transactionrecordToSave = new TransactionRecordDto
+        {
+            TransactionRecordId = IsEditing ? TransactionRecordModel.TransactionRecordId : 0,
+            AccountId = SelectedAccount?.AccountId ?? TransactionRecordModel.AccountId,
+            PaymentMethodId = SelectedPaymentMethod?.PaymentMethodId ?? TransactionRecordModel.PaymentMethodId,
+            Name = TransactionRecordModel.Name,
+            Amount = TransactionRecordModel.Amount,
+            Description = TransactionRecordModel.Description,
+            OtherDetails = TransactionRecordModel.OtherDetails
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(transactionrecordToSave);
+            MudDialog?.Close(DialogResult.Ok(transactionrecordToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save transactionrecord: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

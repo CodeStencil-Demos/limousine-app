@@ -1,0 +1,236 @@
+@page "/servicings"
+@using Microsoft.AspNetCore.Authorization
+@using Application.DTOs
+@attribute [Authorize]
+<PageTitle>Servicing</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudPaper Class="pa-4">
+        <MudGrid>
+            <MudItem xs="6">
+                <MudText Typo="Typo.h5">Servicings</MudText>
+            </MudItem>
+            <MudItem xs="6" Class="d-flex justify-end">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           OnClick="async () => await HandleNewClick()"
+                           StartIcon="@Icons.Material.Filled.Add">
+                    New Servicing
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+
+        <MudTextField @bind-Value="_searchTerm"
+                      Label="Search"
+                      Class="mt-4"
+                      Immediate="true"
+                      DebounceInterval="500"
+                      OnDebounceIntervalElapsed="@(async () => await HandleSearch(_searchTerm))"
+                      Placeholder="Search servicings..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" />
+
+    <div class="table-responsive">
+        <MudTable Dense="true"
+                  Hover="true"
+                  Bordered="true"
+                  Striped="true"
+                  Loading="@_isLoading"
+                  SortLabel="Sort by"
+                  T="ServicingDto"
+                  ServerData="@(new Func<TableState, CancellationToken, Task<TableData<ServicingDto>>>(Reload))"
+                  OnRowClick="HandleRowClick"
+                  RowStyleFunc="@((item, i) => "cursor-pointer")"
+                  @ref="_tableRef">
+
+            <HeaderContent>
+                <MudTh>
+                <MudTableSortLabel SortLabel="LimousineId" T="ServicingDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Limousine </MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="MaintenanceTypeId" T="ServicingDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Maintenance Type </MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Date" T="ServicingDto">
+                    Date
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="Limousine ">@(_limousines.FirstOrDefault(l => l.LimousineId == context.LimousineId)?.LicensePlate ?? string.Empty)</MudTd>
+                <MudTd DataLabel="Maintenance Type ">@(_maintenancetypes.FirstOrDefault(m => m.MaintenanceTypeId == context.MaintenanceTypeId)?.Name ?? string.Empty)</MudTd>
+                <MudTd DataLabel="Date">@context.Date</MudTd>
+
+                <MudTd>
+                    <MudStack Row="true">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleEditClick(context))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                       Color="Color.Error"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleDeleteClick(context))" />
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+            <NoRecordsContent>
+                <MudText>No servicings found</MudText>
+            </NoRecordsContent>
+            <LoadingContent>
+                <MudText>Loading...</MudText>
+            </LoadingContent>
+        </MudTable>
+    </div>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string _searchTerm = "";
+    private bool _isLoading;
+    private MudTable<ServicingDto> _tableRef = null!;
+    private List<LimousineDto> _limousines = []; 
+    private List<MaintenanceTypeDto> _maintenancetypes = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await LoadLimousines();
+            await LoadMaintenanceTypes();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to initialize: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task LoadLimousines()
+    {
+        _limousines = (await LimousineService.GetAllAsync()).ToList();
+    }
+
+    private async Task LoadMaintenanceTypes()
+    {
+        _maintenancetypes = (await MaintenanceTypeService.GetAllAsync()).ToList();
+    }
+
+    private async Task<TableData<ServicingDto>> Reload(TableState state, CancellationToken cancellationToken)
+    {
+        return await TableHelpers.ServerReload<ServicingDto>(
+            state,
+            cancellationToken,
+            _searchTerm,
+            parameters => ServicingService.GetPagedAsync(parameters),
+            "Failed to load servicings",
+            Snackbar,
+            isLoading => _isLoading = isLoading);
+    }
+
+    //Click
+    private void HandleRowClick(TableRowClickEventArgs<ServicingDto> args)
+    {
+        if (args.Item == null) return;
+        _ = HandleEditClick(args.Item);
+    }
+
+    //Search
+    private async Task HandleSearch(string? value)
+    {
+        _searchTerm = value ?? "";
+        await _tableRef.ReloadServerData();
+    }
+
+    //Delete
+    private async Task HandleDeleteClick(ServicingDto servicing)
+    {
+        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var result = await DialogService.ShowMessageBox(
+            "Delete Servicing",
+            $"Are you sure you want to delete '{servicing.ServicingId}'?",
+            yesText: "Delete",
+            cancelText: "Cancel",
+            options: options);
+
+        if (result ?? false)
+        {
+            try
+            {
+                await ServicingService.DeleteAsync(servicing.ServicingId);
+                await _tableRef.ReloadServerData();
+                Snackbar.Add("Servicing deleted successfully", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Failed to delete servicing: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    //New
+    private async Task HandleNewClick()
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<ServicingDto, Task>)ServicingService.CreateAsync },
+            { "IsEditing", false },
+            { "Servicing", null },
+            { "Limousines", _limousines },
+            { "MaintenanceTypes", _maintenancetypes }
+        };
+
+        var options = new DialogOptions()
+            {
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true,
+                CloseButton = true,
+            };
+
+        var dialog = await DialogService.ShowAsync<ServicingDialog>("New Servicing", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("Servicing created successfully", Severity.Success);
+        }
+    }
+
+    //Edit
+    private async Task HandleEditClick(ServicingDto servicing)
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<ServicingDto, Task>)ServicingService.UpdateAsync },
+            { "IsEditing", true },
+            { "Servicing", servicing },
+            { "Limousines", _limousines },
+            { "MaintenanceTypes", _maintenancetypes }
+        };
+
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<ServicingDialog>("Edit Servicing", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("Servicing updated successfully", Severity.Success);
+        }
+    }
+}

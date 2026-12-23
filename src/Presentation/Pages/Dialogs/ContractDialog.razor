@@ -1,0 +1,153 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="ContractModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudAutocomplete T="CustomerDto"
+                                Label="Customer"
+                                @bind-Value="SelectedCustomer"
+                                SearchFunc="@SearchCustomers"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalCustomers()"
+                                Required="true"
+                                RequiredError="Please select a customer "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="ContractModel.Name"
+                                Label="Name"
+                                Required="true"
+                                RequiredError="Please enter a Name"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="ContractModel.Description"
+                                Label="Description"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<CustomerDto> Customers { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public ContractDto? Contract { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<ContractDto, Task>? OnSave { get; set; }
+
+    private ContractDto ContractModel { get; set; } = new();
+
+    private CustomerDto? _selectedCustomer;
+
+    private CustomerDto? SelectedCustomer
+    {
+        get => _selectedCustomer;
+        set
+        {
+            if (value != null)
+            {
+                ContractModel.CustomerId = value.CustomerId;
+            }
+            else if (_selectedCustomer != null)
+            {
+                ContractModel.CustomerId = default;
+            }
+            _selectedCustomer = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || Contract == null) return;
+        ContractModel = new ContractDto
+        {
+            ContractId = Contract.ContractId,
+            CustomerId = Contract.CustomerId,
+            Name = Contract.Name,
+            Description = Contract.Description,
+        };
+        SelectedCustomer = Customers.FirstOrDefault(lookup => lookup.CustomerId == Contract.CustomerId);
+    }
+
+    private Task<IEnumerable<CustomerDto>> SearchCustomers(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<CustomerDto>>(Customers.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.Name));
+    }
+
+    private int CountTotalCustomers() => Customers.Count;
+
+    private bool IsValid() =>
+        ContractModel.CustomerId > 0 &&
+            !string.IsNullOrWhiteSpace(ContractModel.Name?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (ContractModel.CustomerId <= 0)
+            errors.Add("Customer is required.");
+        if (string.IsNullOrWhiteSpace(ContractModel.Name?.Trim()))
+            errors.Add("Name is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var contractToSave = new ContractDto
+        {
+            ContractId = IsEditing ? ContractModel.ContractId : 0,
+            CustomerId = SelectedCustomer?.CustomerId ?? ContractModel.CustomerId,
+            Name = ContractModel.Name,
+            Description = ContractModel.Description
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(contractToSave);
+            MudDialog?.Close(DialogResult.Ok(contractToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save contract: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

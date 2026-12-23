@@ -1,0 +1,173 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="DriverModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="DriverModel.Name"
+                                Label="Name"
+                                Required="true"
+                                RequiredError="Please enter a Name"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="DriverModel.AddressLine1"
+                                Label="Address Line 1"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="DriverModel.AddressLine2"
+                                Label="Address Line 2"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="DriverModel.City"
+                                Label="City"
+                                Class="mb-4" />
+                <MudAutocomplete T="StateDto"
+                                Label="State"
+                                @bind-Value="SelectedState"
+                                SearchFunc="@SearchStates"
+                                ToStringFunc="@(x => x?.StateCode)"
+                                MaxItems="@CountTotalStates()"
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="DriverModel.ZipCode"
+                                Label="Zip Code"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="DriverModel.Phone"
+                                Label="Phone"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="DriverModel.OtherDetails"
+                                Label="Other Details"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<StateDto> States { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public DriverDto? Driver { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<DriverDto, Task>? OnSave { get; set; }
+
+    private DriverDto DriverModel { get; set; } = new();
+
+    private StateDto? _selectedState;
+
+    private StateDto? SelectedState
+    {
+        get => _selectedState;
+        set
+        {
+            if (value != null)
+            {
+                DriverModel.StateId = value.StateId;
+            }
+            else if (_selectedState != null)
+            {
+                DriverModel.StateId = default;
+            }
+            _selectedState = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || Driver == null) return;
+        DriverModel = new DriverDto
+        {
+            DriverId = Driver.DriverId,
+            Name = Driver.Name,
+            AddressLine1 = Driver.AddressLine1,
+            AddressLine2 = Driver.AddressLine2,
+            City = Driver.City,
+            StateId = Driver.StateId,
+            ZipCode = Driver.ZipCode,
+            Phone = Driver.Phone,
+            OtherDetails = Driver.OtherDetails,
+        };
+        SelectedState = States.FirstOrDefault(lookup => lookup.StateId == Driver.StateId);
+    }
+
+    private Task<IEnumerable<StateDto>> SearchStates(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<StateDto>>(States.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.StateCode.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.StateCode));
+    }
+
+    private int CountTotalStates() => States.Count;
+
+    private bool IsValid() =>
+        !string.IsNullOrWhiteSpace(DriverModel.Name?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(DriverModel.Name?.Trim()))
+            errors.Add("Name is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var driverToSave = new DriverDto
+        {
+            DriverId = IsEditing ? DriverModel.DriverId : 0,
+            Name = DriverModel.Name,
+            AddressLine1 = DriverModel.AddressLine1,
+            AddressLine2 = DriverModel.AddressLine2,
+            City = DriverModel.City,
+            StateId = SelectedState?.StateId ?? DriverModel.StateId,
+            ZipCode = DriverModel.ZipCode,
+            Phone = DriverModel.Phone,
+            OtherDetails = DriverModel.OtherDetails
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(driverToSave);
+            MudDialog?.Close(DialogResult.Ok(driverToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save driver: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

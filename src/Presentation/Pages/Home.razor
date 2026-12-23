@@ -1,0 +1,78 @@
+@page "/"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+<PageTitle>Limousine App</PageTitle>
+
+<div class="container-fluid px-4 py-3">
+    <div class="hero-section mb-4">
+        <h1 class="fw-bold text-dark mb-2">Limousine App</h1>
+        <p class="text-muted fs-5">Browse and manage your data.</p>
+    </div>
+
+    <div class="link-grid">
+        <a href="/states" class="link-card">
+            <div class="link-card-title">States</div>
+            <p>Browse and manage all states in the Application.</p>
+        </a>
+        <a href="/maintenancetypes" class="link-card">
+            <div class="link-card-title">Maintenance Types</div>
+            <p>Browse and manage all maintenance types in the Application.</p>
+        </a>
+        <a href="/paymentmethods" class="link-card">
+            <div class="link-card-title">Payment Methods</div>
+            <p>Browse and manage all payment methods in the Application.</p>
+        </a>
+        <a href="/servicerates" class="link-card">
+            <div class="link-card-title">Service Rates</div>
+            <p>Browse and manage all service rates in the Application.</p>
+        </a>
+        <a href="/limousines" class="link-card">
+            <div class="link-card-title">Limousines</div>
+            <p>Browse and manage all limousines in the Application.</p>
+        </a>
+        <a href="/customers" class="link-card">
+            <div class="link-card-title">Customers</div>
+            <p>Browse and manage all customers in the Application.</p>
+        </a>
+        <a href="/drivers" class="link-card">
+            <div class="link-card-title">Drivers</div>
+            <p>Browse and manage all drivers in the Application.</p>
+        </a>
+        <a href="/accounts" class="link-card">
+            <div class="link-card-title">Accounts</div>
+            <p>Browse and manage all accounts in the Application.</p>
+        </a>
+        <a href="/contracts" class="link-card">
+            <div class="link-card-title">Contracts</div>
+            <p>Browse and manage all contracts in the Application.</p>
+        </a>
+        <a href="/bookings" class="link-card">
+            <div class="link-card-title">Bookings</div>
+            <p>Browse and manage all bookings in the Application.</p>
+        </a>
+        <a href="/servicings" class="link-card">
+            <div class="link-card-title">Servicings</div>
+            <p>Browse and manage all servicings in the Application.</p>
+        </a>
+        <a href="/transactionrecords" class="link-card">
+            <div class="link-card-title">Transaction Records</div>
+            <p>Browse and manage all transaction records in the Application.</p>
+        </a>
+        <a href="/customerreviews" class="link-card">
+            <div class="link-card-title">Customer Reviews</div>
+            <p>Browse and manage all customer reviews in the Application.</p>
+        </a>
+        <a href="/viewvehicleavailabilities" class="link-card">
+            <div class="link-card-title">View Vehicle Availabilities</div>
+            <p>Browse and manage all view vehicle availabilities in the Application.</p>
+        </a>
+
+        <AuthorizeView Roles="Admin">
+            <a href="/users" class="link-card">
+                <div class="link-card-title">Users</div>
+                <p>Manage application user accounts and credentials.</p>
+            </a>
+        </AuthorizeView>
+    </div>
+</div>

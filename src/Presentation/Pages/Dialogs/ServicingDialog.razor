@@ -1,0 +1,185 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="ServicingModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudAutocomplete T="LimousineDto"
+                                Label="Limousine"
+                                @bind-Value="SelectedLimousine"
+                                SearchFunc="@SearchLimousines"
+                                ToStringFunc="@(x => x?.LicensePlate)"
+                                MaxItems="@CountTotalLimousines()"
+                                Required="true"
+                                RequiredError="Please select a limousine "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudAutocomplete T="MaintenanceTypeDto"
+                                Label="MaintenanceType"
+                                @bind-Value="SelectedMaintenanceType"
+                                SearchFunc="@SearchMaintenanceTypes"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalMaintenanceTypes()"
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="ServicingModel.Date"
+                                Label="Date"
+                                Required="true"
+                                RequiredError="Please enter a Date"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<LimousineDto> Limousines { get; set; } = [];
+    [Parameter] public List<MaintenanceTypeDto> MaintenanceTypes { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public ServicingDto? Servicing { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<ServicingDto, Task>? OnSave { get; set; }
+
+    private ServicingDto ServicingModel { get; set; } = new();
+
+    private LimousineDto? _selectedLimousine;
+    private MaintenanceTypeDto? _selectedMaintenanceType;
+
+    private LimousineDto? SelectedLimousine
+    {
+        get => _selectedLimousine;
+        set
+        {
+            if (value != null)
+            {
+                ServicingModel.LimousineId = value.LimousineId;
+            }
+            else if (_selectedLimousine != null)
+            {
+                ServicingModel.LimousineId = default;
+            }
+            _selectedLimousine = value;
+        }
+    }
+
+    private MaintenanceTypeDto? SelectedMaintenanceType
+    {
+        get => _selectedMaintenanceType;
+        set
+        {
+            if (value != null)
+            {
+                ServicingModel.MaintenanceTypeId = value.MaintenanceTypeId;
+            }
+            else if (_selectedMaintenanceType != null)
+            {
+                ServicingModel.MaintenanceTypeId = default;
+            }
+            _selectedMaintenanceType = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || Servicing == null) return;
+        ServicingModel = new ServicingDto
+        {
+            ServicingId = Servicing.ServicingId,
+            LimousineId = Servicing.LimousineId,
+            MaintenanceTypeId = Servicing.MaintenanceTypeId,
+            Date = Servicing.Date,
+        };
+        SelectedLimousine = Limousines.FirstOrDefault(lookup => lookup.LimousineId == Servicing.LimousineId);
+        SelectedMaintenanceType = MaintenanceTypes.FirstOrDefault(lookup => lookup.MaintenanceTypeId == Servicing.MaintenanceTypeId);
+    }
+
+    private Task<IEnumerable<LimousineDto>> SearchLimousines(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<LimousineDto>>(Limousines.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.LicensePlate.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.LicensePlate));
+    }
+
+    private Task<IEnumerable<MaintenanceTypeDto>> SearchMaintenanceTypes(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<MaintenanceTypeDto>>(MaintenanceTypes.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.Name));
+    }
+
+    private int CountTotalLimousines() => Limousines.Count;
+    private int CountTotalMaintenanceTypes() => MaintenanceTypes.Count;
+
+    private bool IsValid() =>
+        ServicingModel.LimousineId > 0;
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (ServicingModel.LimousineId <= 0)
+            errors.Add("Limousine is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var servicingToSave = new ServicingDto
+        {
+            ServicingId = IsEditing ? ServicingModel.ServicingId : 0,
+            LimousineId = SelectedLimousine?.LimousineId ?? ServicingModel.LimousineId,
+            MaintenanceTypeId = SelectedMaintenanceType?.MaintenanceTypeId ?? ServicingModel.MaintenanceTypeId,
+            Date = ServicingModel.Date
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(servicingToSave);
+            MudDialog?.Close(DialogResult.Ok(servicingToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save servicing: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

@@ -1,0 +1,178 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="CustomerModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="CustomerModel.Name"
+                                Label="Name"
+                                Required="true"
+                                RequiredError="Please enter a Name"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerModel.AddressLine1"
+                                Label="Address Line 1"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerModel.AddressLine2"
+                                Label="Address Line 2"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerModel.City"
+                                Label="City"
+                                Class="mb-4" />
+                <MudAutocomplete T="StateDto"
+                                Label="State"
+                                @bind-Value="SelectedState"
+                                SearchFunc="@SearchStates"
+                                ToStringFunc="@(x => x?.StateCode)"
+                                MaxItems="@CountTotalStates()"
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerModel.ZipCode"
+                                Label="Zip Code"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerModel.Phone"
+                                Label="Phone"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerModel.Description"
+                                Label="Description"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerModel.OtherDetails"
+                                Label="Other Details"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<StateDto> States { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public CustomerDto? Customer { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<CustomerDto, Task>? OnSave { get; set; }
+
+    private CustomerDto CustomerModel { get; set; } = new();
+
+    private StateDto? _selectedState;
+
+    private StateDto? SelectedState
+    {
+        get => _selectedState;
+        set
+        {
+            if (value != null)
+            {
+                CustomerModel.StateId = value.StateId;
+            }
+            else if (_selectedState != null)
+            {
+                CustomerModel.StateId = default;
+            }
+            _selectedState = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || Customer == null) return;
+        CustomerModel = new CustomerDto
+        {
+            CustomerId = Customer.CustomerId,
+            Name = Customer.Name,
+            AddressLine1 = Customer.AddressLine1,
+            AddressLine2 = Customer.AddressLine2,
+            City = Customer.City,
+            StateId = Customer.StateId,
+            ZipCode = Customer.ZipCode,
+            Phone = Customer.Phone,
+            Description = Customer.Description,
+            OtherDetails = Customer.OtherDetails,
+        };
+        SelectedState = States.FirstOrDefault(lookup => lookup.StateId == Customer.StateId);
+    }
+
+    private Task<IEnumerable<StateDto>> SearchStates(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<StateDto>>(States.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.StateCode.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.StateCode));
+    }
+
+    private int CountTotalStates() => States.Count;
+
+    private bool IsValid() =>
+        !string.IsNullOrWhiteSpace(CustomerModel.Name?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(CustomerModel.Name?.Trim()))
+            errors.Add("Name is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var customerToSave = new CustomerDto
+        {
+            CustomerId = IsEditing ? CustomerModel.CustomerId : 0,
+            Name = CustomerModel.Name,
+            AddressLine1 = CustomerModel.AddressLine1,
+            AddressLine2 = CustomerModel.AddressLine2,
+            City = CustomerModel.City,
+            StateId = SelectedState?.StateId ?? CustomerModel.StateId,
+            ZipCode = CustomerModel.ZipCode,
+            Phone = CustomerModel.Phone,
+            Description = CustomerModel.Description,
+            OtherDetails = CustomerModel.OtherDetails
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(customerToSave);
+            MudDialog?.Close(DialogResult.Ok(customerToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save customer: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

@@ -1,0 +1,113 @@
+@page "/login"
+@using Application.DTOs
+@inject IAuthService AuthService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+@using Microsoft.AspNetCore.Components.WebAssembly.Hosting
+@inject IWebAssemblyHostEnvironment HostEnvironment
+
+<PageTitle>Login</PageTitle>
+
+    <div class="bg-[#e5e7eb]" style="display:flex !important;height:100%;">
+
+        <MudItem Class="w-100">
+            <MudPaper Class="d-flex h-100" Elevation="0">
+            <div class="d-none d-md-block" style="flex: 1; min-width: 0; height: 100% !important;">
+                <img src="./split-screen.png" alt="Login Image" style="width: 100%; height: 100%; object-fit: cover;" />
+            </div>
+
+            <div class="p-5 d-flex flex-column justify-content-center " style="flex: 1;height:100% !important;background-color: rgba(249, 250, 251, 0.37) !important;color: #000 !important;">
+                <a href="/" class="mb-2 mx-auto">
+                    <img src="./logo.png" alt="Logo" style="width: 300px;" />
+                </a>
+                <MudText Typo="Typo.h5" Align="Align.Center" Class="mb-2 font-semibold text-gray-900 dark:text-white">Log In</MudText>
+                <MudText Typo="Typo.body1" Align="Align.Center" Class="text-gray-700 dark:text-gray-300 mb-6">
+                    Enter your credentials to login
+                </MudText>
+                @if (HostEnvironment.IsDevelopment())
+                {
+                    <MudText Typo="Typo.body2" Align="Align.Center" Class="mb-4">
+                        First run: the administrator's login is in AdminCredentials.txt, in the folder this application was generated into.
+                    </MudText>
+                }
+                <MudForm @ref="_form" @bind-IsValid="_success">
+                    <MudTextField T="string"
+                                  Label="Username or email"
+                                  @bind-Value="_loginModel.Username"
+                                  Required="true"
+                                  RequiredError="Username or email is required"
+                                  Immediate="true"
+                                  Variant="Variant.Outlined"
+                                  Class="w-50 mx-auto"
+
+                                  />
+
+                    <MudTextField T="string"
+                                  Label="Password"
+                                  @bind-Value="_loginModel.Password"
+                                  InputType="InputType.Password"
+                                  Required="true"
+                                  RequiredError="Password is required"
+                                  Immediate="true"
+                                  Variant="Variant.Outlined"
+                                  Class="w-50 mx-auto" />
+
+                     <MudButton Variant="Variant.Filled" 
+                               Color="Color.Primary" 
+                               Class="w-50 mt-2 mx-auto" 
+                                Disabled="@(!_success)"
+                               OnClick="HandleLogin">
+                         Log in 
+                     </MudButton>
+                </MudForm>
+
+                <div class="d-flex justify-center gap-2 mt-6">
+                    <MudText Typo="Typo.body1">Don't have an account yet?</MudText>
+                    <MudLink Href="/register" Class="text-primary font-medium text-base">Sign up</MudLink>
+                </div>
+
+                </div>
+            </MudPaper>
+        </MudItem>
+    </div>
+
+@code {
+    private LoginDto _loginModel = new();
+    private bool _success;
+    private MudForm _form = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Redirect if user is already logged in
+        if ((await AuthStateProvider.GetAuthenticationStateAsync()).User.Identity is { IsAuthenticated: true })
+        {
+            NavigationManager.NavigateTo("/",true);
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        try
+        {
+            await _form.Validate();
+            if (_form.IsValid)
+            {
+                var result = await AuthService.LoginAsync(_loginModel);
+                if (result.IsAuthenticated && !string.IsNullOrEmpty(result.Token))
+                {
+                    var authStateProvider = (CustomAuthStateProvider)AuthStateProvider;
+                    await authStateProvider.MarkUserAsAuthenticated(result.Token);
+                    NavigationManager.NavigateTo("/",true);
+                }
+                else
+                {
+                    Snackbar.Add(string.IsNullOrEmpty(result.Message) ? "Invalid username, email or password" : result.Message, Severity.Error);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Login failed: {ex.Message}", Severity.Error);
+        }
+    }
+}

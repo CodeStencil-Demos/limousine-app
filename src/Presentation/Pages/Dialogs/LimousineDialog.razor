@@ -1,0 +1,188 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="LimousineModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="LimousineModel.Make"
+                                Label="Make"
+                                Required="true"
+                                RequiredError="Please enter a Make"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.Model"
+                                Label="Model"
+                                Required="true"
+                                RequiredError="Please enter a Model"
+                                Class="mb-4" />
+                <MudNumericField @bind-Value="LimousineModel.Year"
+                                Label="Year"
+                                Required="true"
+                                RequiredError="Please enter a Year"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.Color"
+                                Label="Color"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.LicensePlate"
+                                Label="License Plate"
+                                Required="true"
+                                RequiredError="Please enter a License Plate"
+                                Class="mb-4" />
+                <MudNumericField @bind-Value="LimousineModel.SeatingCapacity"
+                                Label="Seating Capacity"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.Amenities"
+                                Label="Amenities"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.InsuranceDetails"
+                                Label="Insurance Details"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.DriverName"
+                                Label="Driver Name"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.DriverContact"
+                                Label="Driver Contact"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.MaintenanceStatus"
+                                Label="Maintenance Status"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.LastMaintenanceDate"
+                                Label="Last Maintenance Date"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="LimousineModel.PurchaseDate"
+                                Label="Purchase Date"
+                                Class="mb-4" />
+                <MudNumericField @bind-Value="LimousineModel.PurchasePrice"
+                                Label="Purchase Price"
+                                Class="mb-4" />
+                <MudNumericField @bind-Value="LimousineModel.CurrentValue"
+                                Label="Current Value"
+                                Class="mb-4" />
+                <MudCheckBox T="bool?" @bind-Value="LimousineModel.IsAvailable"
+                                Label="Is Available"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public LimousineDto? Limousine { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<LimousineDto, Task>? OnSave { get; set; }
+
+    private LimousineDto LimousineModel { get; set; } = new();
+ 
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || Limousine == null) return;
+        LimousineModel = new LimousineDto
+        {
+            LimousineId = Limousine.LimousineId,
+            Make = Limousine.Make,
+            Model = Limousine.Model,
+            Year = Limousine.Year,
+            Color = Limousine.Color,
+            LicensePlate = Limousine.LicensePlate,
+            SeatingCapacity = Limousine.SeatingCapacity,
+            Amenities = Limousine.Amenities,
+            InsuranceDetails = Limousine.InsuranceDetails,
+            DriverName = Limousine.DriverName,
+            DriverContact = Limousine.DriverContact,
+            MaintenanceStatus = Limousine.MaintenanceStatus,
+            LastMaintenanceDate = Limousine.LastMaintenanceDate,
+            PurchaseDate = Limousine.PurchaseDate,
+            PurchasePrice = Limousine.PurchasePrice,
+            CurrentValue = Limousine.CurrentValue,
+            IsAvailable = Limousine.IsAvailable,
+        };
+    }
+  
+    private bool IsValid() =>
+        !string.IsNullOrWhiteSpace(LimousineModel.Make?.Trim()) &&
+            !string.IsNullOrWhiteSpace(LimousineModel.Model?.Trim()) &&
+            !string.IsNullOrWhiteSpace(LimousineModel.LicensePlate?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(LimousineModel.Make?.Trim()))
+            errors.Add("Make is required.");
+        if (string.IsNullOrWhiteSpace(LimousineModel.Model?.Trim()))
+            errors.Add("Model is required.");
+        if (string.IsNullOrWhiteSpace(LimousineModel.LicensePlate?.Trim()))
+            errors.Add("License Plate is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var limousineToSave = new LimousineDto
+        {
+            LimousineId = IsEditing ? LimousineModel.LimousineId : 0,
+            Make = LimousineModel.Make,
+            Model = LimousineModel.Model,
+            Year = LimousineModel.Year,
+            Color = LimousineModel.Color,
+            LicensePlate = LimousineModel.LicensePlate,
+            SeatingCapacity = LimousineModel.SeatingCapacity,
+            Amenities = LimousineModel.Amenities,
+            InsuranceDetails = LimousineModel.InsuranceDetails,
+            DriverName = LimousineModel.DriverName,
+            DriverContact = LimousineModel.DriverContact,
+            MaintenanceStatus = LimousineModel.MaintenanceStatus,
+            LastMaintenanceDate = LimousineModel.LastMaintenanceDate,
+            PurchaseDate = LimousineModel.PurchaseDate,
+            PurchasePrice = LimousineModel.PurchasePrice,
+            CurrentValue = LimousineModel.CurrentValue,
+            IsAvailable = LimousineModel.IsAvailable
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(limousineToSave);
+            MudDialog?.Close(DialogResult.Ok(limousineToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save limousine: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

@@ -1,0 +1,106 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="MaintenanceTypeModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="MaintenanceTypeModel.Name"
+                                Label="Name"
+                                Required="true"
+                                RequiredError="Please enter a Name"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="MaintenanceTypeModel.Description"
+                                Label="Description"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public MaintenanceTypeDto? MaintenanceType { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<MaintenanceTypeDto, Task>? OnSave { get; set; }
+
+    private MaintenanceTypeDto MaintenanceTypeModel { get; set; } = new();
+ 
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || MaintenanceType == null) return;
+        MaintenanceTypeModel = new MaintenanceTypeDto
+        {
+            MaintenanceTypeId = MaintenanceType.MaintenanceTypeId,
+            Name = MaintenanceType.Name,
+            Description = MaintenanceType.Description,
+        };
+    }
+  
+    private bool IsValid() =>
+        !string.IsNullOrWhiteSpace(MaintenanceTypeModel.Name?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(MaintenanceTypeModel.Name?.Trim()))
+            errors.Add("Name is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var maintenancetypeToSave = new MaintenanceTypeDto
+        {
+            MaintenanceTypeId = IsEditing ? MaintenanceTypeModel.MaintenanceTypeId : 0,
+            Name = MaintenanceTypeModel.Name,
+            Description = MaintenanceTypeModel.Description
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(maintenancetypeToSave);
+            MudDialog?.Close(DialogResult.Ok(maintenancetypeToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save maintenancetype: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

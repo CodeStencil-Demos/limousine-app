@@ -1,0 +1,251 @@
+@page "/customerreviews"
+@using Microsoft.AspNetCore.Authorization
+@using Application.DTOs
+@attribute [Authorize]
+<PageTitle>Customer review</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudPaper Class="pa-4">
+        <MudGrid>
+            <MudItem xs="6">
+                <MudText Typo="Typo.h5">CustomerReviews</MudText>
+            </MudItem>
+            <MudItem xs="6" Class="d-flex justify-end">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           OnClick="async () => await HandleNewClick()"
+                           StartIcon="@Icons.Material.Filled.Add">
+                    New CustomerReview
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+
+        <MudTextField @bind-Value="_searchTerm"
+                      Label="Search"
+                      Class="mt-4"
+                      Immediate="true"
+                      DebounceInterval="500"
+                      OnDebounceIntervalElapsed="@(async () => await HandleSearch(_searchTerm))"
+                      Placeholder="Search customerreviews..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" />
+
+    <div class="table-responsive">
+        <MudTable Dense="true"
+                  Hover="true"
+                  Bordered="true"
+                  Striped="true"
+                  Loading="@_isLoading"
+                  SortLabel="Sort by"
+                  T="CustomerReviewDto"
+                  ServerData="@(new Func<TableState, CancellationToken, Task<TableData<CustomerReviewDto>>>(Reload))"
+                  OnRowClick="HandleRowClick"
+                  RowStyleFunc="@((item, i) => "cursor-pointer")"
+                  @ref="_tableRef">
+
+            <HeaderContent>
+                <MudTh>
+                <MudTableSortLabel SortLabel="CustomerId" T="CustomerReviewDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Customer </MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="BookingId" T="CustomerReviewDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Booking </MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Rating" T="CustomerReviewDto">
+                    Rating
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Comments" T="CustomerReviewDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Comments</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="ReviewDate" T="CustomerReviewDto">
+                    Review Date
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="Customer ">@(_customers.FirstOrDefault(c => c.CustomerId == context.CustomerId)?.Name ?? string.Empty)</MudTd>
+                <MudTd DataLabel="Booking ">@(_bookings.FirstOrDefault(b => b.BookingId == context.BookingId)?.Name ?? string.Empty)</MudTd>
+                <MudTd DataLabel="Rating">@context.Rating</MudTd>
+                <MudTd DataLabel="Comments">@context.Comments</MudTd>
+                <MudTd DataLabel="Review Date">@context.ReviewDate</MudTd>
+
+                <MudTd>
+                    <MudStack Row="true">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleEditClick(context))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                       Color="Color.Error"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleDeleteClick(context))" />
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+            <NoRecordsContent>
+                <MudText>No customerreviews found</MudText>
+            </NoRecordsContent>
+            <LoadingContent>
+                <MudText>Loading...</MudText>
+            </LoadingContent>
+        </MudTable>
+    </div>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string _searchTerm = "";
+    private bool _isLoading;
+    private MudTable<CustomerReviewDto> _tableRef = null!;
+    private List<CustomerDto> _customers = []; 
+    private List<BookingDto> _bookings = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await LoadCustomers();
+            await LoadBookings();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to initialize: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task LoadCustomers()
+    {
+        _customers = (await CustomerService.GetAllAsync()).ToList();
+    }
+
+    private async Task LoadBookings()
+    {
+        _bookings = (await BookingService.GetAllAsync()).ToList();
+    }
+
+    private async Task<TableData<CustomerReviewDto>> Reload(TableState state, CancellationToken cancellationToken)
+    {
+        return await TableHelpers.ServerReload<CustomerReviewDto>(
+            state,
+            cancellationToken,
+            _searchTerm,
+            parameters => CustomerReviewService.GetPagedAsync(parameters),
+            "Failed to load customerreviews",
+            Snackbar,
+            isLoading => _isLoading = isLoading);
+    }
+
+    //Click
+    private void HandleRowClick(TableRowClickEventArgs<CustomerReviewDto> args)
+    {
+        if (args.Item == null) return;
+        _ = HandleEditClick(args.Item);
+    }
+
+    //Search
+    private async Task HandleSearch(string? value)
+    {
+        _searchTerm = value ?? "";
+        await _tableRef.ReloadServerData();
+    }
+
+    //Delete
+    private async Task HandleDeleteClick(CustomerReviewDto customerreview)
+    {
+        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var result = await DialogService.ShowMessageBox(
+            "Delete CustomerReview",
+            $"Are you sure you want to delete '{customerreview.CustomerReviewId}'?",
+            yesText: "Delete",
+            cancelText: "Cancel",
+            options: options);
+
+        if (result ?? false)
+        {
+            try
+            {
+                await CustomerReviewService.DeleteAsync(customerreview.CustomerReviewId);
+                await _tableRef.ReloadServerData();
+                Snackbar.Add("CustomerReview deleted successfully", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Failed to delete customerreview: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    //New
+    private async Task HandleNewClick()
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<CustomerReviewDto, Task>)CustomerReviewService.CreateAsync },
+            { "IsEditing", false },
+            { "CustomerReview", null },
+            { "Customers", _customers },
+            { "Bookings", _bookings }
+        };
+
+        var options = new DialogOptions()
+            {
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true,
+                CloseButton = true,
+            };
+
+        var dialog = await DialogService.ShowAsync<CustomerReviewDialog>("New CustomerReview", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("CustomerReview created successfully", Severity.Success);
+        }
+    }
+
+    //Edit
+    private async Task HandleEditClick(CustomerReviewDto customerreview)
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<CustomerReviewDto, Task>)CustomerReviewService.UpdateAsync },
+            { "IsEditing", true },
+            { "CustomerReview", customerreview },
+            { "Customers", _customers },
+            { "Bookings", _bookings }
+        };
+
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<CustomerReviewDialog>("Edit CustomerReview", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("CustomerReview updated successfully", Severity.Success);
+        }
+    }
+}

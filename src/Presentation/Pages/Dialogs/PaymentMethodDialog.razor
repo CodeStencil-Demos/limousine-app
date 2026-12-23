@@ -1,0 +1,106 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="PaymentMethodModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="PaymentMethodModel.Name"
+                                Label="Name"
+                                Required="true"
+                                RequiredError="Please enter a Name"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="PaymentMethodModel.Description"
+                                Label="Description"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public PaymentMethodDto? PaymentMethod { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<PaymentMethodDto, Task>? OnSave { get; set; }
+
+    private PaymentMethodDto PaymentMethodModel { get; set; } = new();
+ 
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || PaymentMethod == null) return;
+        PaymentMethodModel = new PaymentMethodDto
+        {
+            PaymentMethodId = PaymentMethod.PaymentMethodId,
+            Name = PaymentMethod.Name,
+            Description = PaymentMethod.Description,
+        };
+    }
+  
+    private bool IsValid() =>
+        !string.IsNullOrWhiteSpace(PaymentMethodModel.Name?.Trim());
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(PaymentMethodModel.Name?.Trim()))
+            errors.Add("Name is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var paymentmethodToSave = new PaymentMethodDto
+        {
+            PaymentMethodId = IsEditing ? PaymentMethodModel.PaymentMethodId : 0,
+            Name = PaymentMethodModel.Name,
+            Description = PaymentMethodModel.Description
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(paymentmethodToSave);
+            MudDialog?.Close(DialogResult.Ok(paymentmethodToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save paymentmethod: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

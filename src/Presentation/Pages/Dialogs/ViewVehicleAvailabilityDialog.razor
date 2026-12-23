@@ -1,0 +1,145 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="ViewVehicleAvailabilityModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudAutocomplete T="BookingDto"
+                                Label="Booking"
+                                @bind-Value="SelectedBooking"
+                                SearchFunc="@SearchBookings"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalBookings()"
+                                Required="true"
+                                RequiredError="Please select a booking "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="ViewVehicleAvailabilityModel.AvailabilityDate"
+                                Label="Availability Date"
+                                Required="true"
+                                RequiredError="Please enter a Availability Date"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<BookingDto> Bookings { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public ViewVehicleAvailabilityDto? ViewVehicleAvailability { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<ViewVehicleAvailabilityDto, Task>? OnSave { get; set; }
+
+    private ViewVehicleAvailabilityDto ViewVehicleAvailabilityModel { get; set; } = new();
+
+    private BookingDto? _selectedBooking;
+
+    private BookingDto? SelectedBooking
+    {
+        get => _selectedBooking;
+        set
+        {
+            if (value != null)
+            {
+                ViewVehicleAvailabilityModel.BookingId = value.BookingId;
+            }
+            else if (_selectedBooking != null)
+            {
+                ViewVehicleAvailabilityModel.BookingId = default;
+            }
+            _selectedBooking = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || ViewVehicleAvailability == null) return;
+        ViewVehicleAvailabilityModel = new ViewVehicleAvailabilityDto
+        {
+            ViewVehicleAvailabilityId = ViewVehicleAvailability.ViewVehicleAvailabilityId,
+            BookingId = ViewVehicleAvailability.BookingId,
+            AvailabilityDate = ViewVehicleAvailability.AvailabilityDate,
+        };
+        SelectedBooking = Bookings.FirstOrDefault(lookup => lookup.BookingId == ViewVehicleAvailability.BookingId);
+    }
+
+    private Task<IEnumerable<BookingDto>> SearchBookings(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<BookingDto>>(Bookings.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name?.Contains(value, StringComparison.InvariantCultureIgnoreCase) == true
+        ).OrderBy(x => x.Name));
+    }
+
+    private int CountTotalBookings() => Bookings.Count;
+
+    private bool IsValid() =>
+        ViewVehicleAvailabilityModel.BookingId > 0;
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (ViewVehicleAvailabilityModel.BookingId <= 0)
+            errors.Add("Booking is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var viewvehicleavailabilityToSave = new ViewVehicleAvailabilityDto
+        {
+            ViewVehicleAvailabilityId = IsEditing ? ViewVehicleAvailabilityModel.ViewVehicleAvailabilityId : 0,
+            BookingId = SelectedBooking?.BookingId ?? ViewVehicleAvailabilityModel.BookingId,
+            AvailabilityDate = ViewVehicleAvailabilityModel.AvailabilityDate
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(viewvehicleavailabilityToSave);
+            MudDialog?.Close(DialogResult.Ok(viewvehicleavailabilityToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save viewvehicleavailability: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+

@@ -1,0 +1,284 @@
+@page "/bookings"
+@using Microsoft.AspNetCore.Authorization
+@using Application.DTOs
+@attribute [Authorize]
+<PageTitle>Booking</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudPaper Class="pa-4">
+        <MudGrid>
+            <MudItem xs="6">
+                <MudText Typo="Typo.h5">Bookings</MudText>
+            </MudItem>
+            <MudItem xs="6" Class="d-flex justify-end">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           OnClick="async () => await HandleNewClick()"
+                           StartIcon="@Icons.Material.Filled.Add">
+                    New Booking
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+
+        <MudTextField @bind-Value="_searchTerm"
+                      Label="Search"
+                      Class="mt-4"
+                      Immediate="true"
+                      DebounceInterval="500"
+                      OnDebounceIntervalElapsed="@(async () => await HandleSearch(_searchTerm))"
+                      Placeholder="Search bookings..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" />
+
+    <div class="table-responsive">
+        <MudTable Dense="true"
+                  Hover="true"
+                  Bordered="true"
+                  Striped="true"
+                  Loading="@_isLoading"
+                  SortLabel="Sort by"
+                  T="BookingDto"
+                  ServerData="@(new Func<TableState, CancellationToken, Task<TableData<BookingDto>>>(Reload))"
+                  OnRowClick="HandleRowClick"
+                  RowStyleFunc="@((item, i) => "cursor-pointer")"
+                  @ref="_tableRef">
+
+            <HeaderContent>
+                <MudTh>
+                <MudTableSortLabel SortLabel="LimousineId" T="BookingDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Limousine </MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="CustomerId" T="BookingDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Customer </MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="DriverId" T="BookingDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Driver </MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="ServiceRateId" T="BookingDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Service Rate </MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Name" T="BookingDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Name</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                <MudTableSortLabel SortLabel="Description" T="BookingDto">
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudText>Description</MudText>
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Color="Color.Info" />
+                    </MudStack>
+                </MudTableSortLabel>
+                </MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="Limousine ">@(_limousines.FirstOrDefault(l => l.LimousineId == context.LimousineId)?.LicensePlate ?? string.Empty)</MudTd>
+                <MudTd DataLabel="Customer ">@(_customers.FirstOrDefault(c => c.CustomerId == context.CustomerId)?.Name ?? string.Empty)</MudTd>
+                <MudTd DataLabel="Driver ">@(_drivers.FirstOrDefault(d => d.DriverId == context.DriverId)?.Name ?? string.Empty)</MudTd>
+                <MudTd DataLabel="Service Rate ">@(_servicerates.FirstOrDefault(s => s.ServiceRateId == context.ServiceRateId)?.ServiceType ?? string.Empty)</MudTd>
+                <MudTd DataLabel="Name">@context.Name</MudTd>
+                <MudTd DataLabel="Description">@context.Description</MudTd>
+
+                <MudTd>
+                    <MudStack Row="true">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleEditClick(context))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                       Color="Color.Error"
+                                       Size="Size.Small"
+                                       OnClick="@(() => HandleDeleteClick(context))" />
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+            <NoRecordsContent>
+                <MudText>No bookings found</MudText>
+            </NoRecordsContent>
+            <LoadingContent>
+                <MudText>Loading...</MudText>
+            </LoadingContent>
+        </MudTable>
+    </div>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string _searchTerm = "";
+    private bool _isLoading;
+    private MudTable<BookingDto> _tableRef = null!;
+    private List<LimousineDto> _limousines = []; 
+    private List<CustomerDto> _customers = []; 
+    private List<DriverDto> _drivers = []; 
+    private List<ServiceRateDto> _servicerates = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await LoadLimousines();
+            await LoadCustomers();
+            await LoadDrivers();
+            await LoadServiceRates();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to initialize: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task LoadLimousines()
+    {
+        _limousines = (await LimousineService.GetAllAsync()).ToList();
+    }
+
+    private async Task LoadCustomers()
+    {
+        _customers = (await CustomerService.GetAllAsync()).ToList();
+    }
+
+    private async Task LoadDrivers()
+    {
+        _drivers = (await DriverService.GetAllAsync()).ToList();
+    }
+
+    private async Task LoadServiceRates()
+    {
+        _servicerates = (await ServiceRateService.GetAllAsync()).ToList();
+    }
+
+    private async Task<TableData<BookingDto>> Reload(TableState state, CancellationToken cancellationToken)
+    {
+        return await TableHelpers.ServerReload<BookingDto>(
+            state,
+            cancellationToken,
+            _searchTerm,
+            parameters => BookingService.GetPagedAsync(parameters),
+            "Failed to load bookings",
+            Snackbar,
+            isLoading => _isLoading = isLoading);
+    }
+
+    //Click
+    private void HandleRowClick(TableRowClickEventArgs<BookingDto> args)
+    {
+        if (args.Item == null) return;
+        _ = HandleEditClick(args.Item);
+    }
+
+    //Search
+    private async Task HandleSearch(string? value)
+    {
+        _searchTerm = value ?? "";
+        await _tableRef.ReloadServerData();
+    }
+
+    //Delete
+    private async Task HandleDeleteClick(BookingDto booking)
+    {
+        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var result = await DialogService.ShowMessageBox(
+            "Delete Booking",
+            $"Are you sure you want to delete '{booking.BookingId}'?",
+            yesText: "Delete",
+            cancelText: "Cancel",
+            options: options);
+
+        if (result ?? false)
+        {
+            try
+            {
+                await BookingService.DeleteAsync(booking.BookingId);
+                await _tableRef.ReloadServerData();
+                Snackbar.Add("Booking deleted successfully", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Failed to delete booking: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    //New
+    private async Task HandleNewClick()
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<BookingDto, Task>)BookingService.CreateAsync },
+            { "IsEditing", false },
+            { "Booking", null },
+            { "Limousines", _limousines },
+            { "Customers", _customers },
+            { "Drivers", _drivers },
+            { "ServiceRates", _servicerates }
+        };
+
+        var options = new DialogOptions()
+            {
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true,
+                CloseButton = true,
+            };
+
+        var dialog = await DialogService.ShowAsync<BookingDialog>("New Booking", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("Booking created successfully", Severity.Success);
+        }
+    }
+
+    //Edit
+    private async Task HandleEditClick(BookingDto booking)
+    {
+        var parameters = new DialogParameters
+        {
+            { "OnSave", (Func<BookingDto, Task>)BookingService.UpdateAsync },
+            { "IsEditing", true },
+            { "Booking", booking },
+            { "Limousines", _limousines },
+            { "Customers", _customers },
+            { "Drivers", _drivers },
+            { "ServiceRates", _servicerates }
+        };
+
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<BookingDialog>("Edit Booking", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await _tableRef.ReloadServerData();
+            Snackbar.Add("Booking updated successfully", Severity.Success);
+        }
+    }
+}

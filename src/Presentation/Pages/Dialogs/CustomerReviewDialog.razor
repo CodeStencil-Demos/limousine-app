@@ -1,0 +1,198 @@
+@using Application.DTOs
+@using Presentation.Shared
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small" Class="pa-4">
+            <EditForm Model="CustomerReviewModel" OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+                <MudAutocomplete T="CustomerDto"
+                                Label="Customer"
+                                @bind-Value="SelectedCustomer"
+                                SearchFunc="@SearchCustomers"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalCustomers()"
+                                Required="true"
+                                RequiredError="Please select a customer "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudAutocomplete T="BookingDto"
+                                Label="Booking"
+                                @bind-Value="SelectedBooking"
+                                SearchFunc="@SearchBookings"
+                                ToStringFunc="@(x => x?.Name)"
+                                MaxItems="@CountTotalBookings()"
+                                Required="true"
+                                RequiredError="Please select a booking "
+                                ResetValueOnEmptyText="true"
+                                Clearable="true"
+                                Class="mb-4" />
+                <MudNumericField @bind-Value="CustomerReviewModel.Rating"
+                                Label="Rating"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerReviewModel.Comments"
+                                Label="Comments"
+                                Class="mb-4" />
+                <MudTextField @bind-Value="CustomerReviewModel.ReviewDate"
+                                Label="Review Date"
+                                Class="mb-4" />
+
+                <DialogActions OnCancel="Cancel"
+                               IsEditing="IsEditing"
+                               IsDisabled="_isSaving" />
+            </EditForm>
+        </MudContainer>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public List<CustomerDto> Customers { get; set; } = [];
+    [Parameter] public List<BookingDto> Bookings { get; set; } = [];
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public CustomerReviewDto? CustomerReview { get; set; }
+    /// <summary>Saves the record. The form stays open when this throws.</summary>
+    [Parameter] public Func<CustomerReviewDto, Task>? OnSave { get; set; }
+
+    private CustomerReviewDto CustomerReviewModel { get; set; } = new();
+
+    private CustomerDto? _selectedCustomer;
+    private BookingDto? _selectedBooking;
+
+    private CustomerDto? SelectedCustomer
+    {
+        get => _selectedCustomer;
+        set
+        {
+            if (value != null)
+            {
+                CustomerReviewModel.CustomerId = value.CustomerId;
+            }
+            else if (_selectedCustomer != null)
+            {
+                CustomerReviewModel.CustomerId = default;
+            }
+            _selectedCustomer = value;
+        }
+    }
+
+    private BookingDto? SelectedBooking
+    {
+        get => _selectedBooking;
+        set
+        {
+            if (value != null)
+            {
+                CustomerReviewModel.BookingId = value.BookingId;
+            }
+            else if (_selectedBooking != null)
+            {
+                CustomerReviewModel.BookingId = default;
+            }
+            _selectedBooking = value;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!IsEditing || CustomerReview == null) return;
+        CustomerReviewModel = new CustomerReviewDto
+        {
+            CustomerReviewId = CustomerReview.CustomerReviewId,
+            CustomerId = CustomerReview.CustomerId,
+            BookingId = CustomerReview.BookingId,
+            Rating = CustomerReview.Rating,
+            Comments = CustomerReview.Comments,
+            ReviewDate = CustomerReview.ReviewDate,
+        };
+        SelectedCustomer = Customers.FirstOrDefault(lookup => lookup.CustomerId == CustomerReview.CustomerId);
+        SelectedBooking = Bookings.FirstOrDefault(lookup => lookup.BookingId == CustomerReview.BookingId);
+    }
+
+    private Task<IEnumerable<CustomerDto>> SearchCustomers(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<CustomerDto>>(Customers.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase)
+        ).OrderBy(x => x.Name));
+    }
+
+    private Task<IEnumerable<BookingDto>> SearchBookings(string value, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IEnumerable<BookingDto>>(Bookings.Where(x =>
+                string.IsNullOrEmpty(value) ||
+                x.Name?.Contains(value, StringComparison.InvariantCultureIgnoreCase) == true
+        ).OrderBy(x => x.Name));
+    }
+
+    private int CountTotalCustomers() => Customers.Count;
+    private int CountTotalBookings() => Bookings.Count;
+
+    private bool IsValid() =>
+        CustomerReviewModel.CustomerId > 0 &&
+            CustomerReviewModel.BookingId > 0;
+
+    private void ShowValidationErrors()
+    {
+        var errors = new List<string>();
+        if (CustomerReviewModel.CustomerId <= 0)
+            errors.Add("Customer is required.");
+        if (CustomerReviewModel.BookingId <= 0)
+            errors.Add("Booking is required.");
+
+        if (errors.Any())
+        {
+            var errorMessage = string.Join(" ", errors);
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+    }
+
+    private bool _isSaving;
+
+    private async Task SubmitForm()
+    {
+        var customerreviewToSave = new CustomerReviewDto
+        {
+            CustomerReviewId = IsEditing ? CustomerReviewModel.CustomerReviewId : 0,
+            CustomerId = SelectedCustomer?.CustomerId ?? CustomerReviewModel.CustomerId,
+            BookingId = SelectedBooking?.BookingId ?? CustomerReviewModel.BookingId,
+            Rating = CustomerReviewModel.Rating,
+            Comments = CustomerReviewModel.Comments,
+            ReviewDate = CustomerReviewModel.ReviewDate
+        };
+
+        _isSaving = true;
+        try
+        {
+            if (OnSave != null) await OnSave(customerreviewToSave);
+            MudDialog?.Close(DialogResult.Ok(customerreviewToSave));
+        }
+        catch (Exception ex)
+        {
+            // The form stays open, so nothing the user typed is lost
+            Snackbar.Add($"Failed to save customerreview: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private Task HandleSave()
+    {
+        if (!IsValid())
+        {
+            ShowValidationErrors();
+            return Task.CompletedTask;
+        }
+
+        return SubmitForm();
+    }
+
+    private void Cancel() => MudDialog?.Close(DialogResult.Cancel());
+}
+
